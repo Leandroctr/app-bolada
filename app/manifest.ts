@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getAppSettings } from "@/lib/app-settings.server";
-import { fallbackIcons } from "@/lib/pwa-icon-assets";
+import { getPublishedIcon } from "@/lib/pwa-icon-assets";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +13,8 @@ function getMimeType(url: string): string {
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await getAppSettings();
 
-  const icon192Src = settings.icon192Url || fallbackIcons.icon192;
-  const icon512Src = settings.icon512Url || fallbackIcons.icon512;
+  const icon192Src = getPublishedIcon("icon192", settings.icon192Url);
+  const icon512Src = getPublishedIcon("icon512", settings.icon512Url);
 
   return {
     name: settings.appName,
