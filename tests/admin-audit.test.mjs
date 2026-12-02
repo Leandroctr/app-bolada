@@ -215,7 +215,7 @@ test("correlation id and immutable actor snapshots connect attempt and terminal 
   assert.match(helper, /admin_audit_write_error/);
 });
 
-test("BigPix-only admin mutation surfaces are not instrumented here", () => {
+test("out-of-scope admin mutation surfaces are not instrumented here", () => {
   const appSource = allCodeFiles("app")
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");

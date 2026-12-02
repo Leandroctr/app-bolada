@@ -221,3 +221,6 @@ Verificar:
 - se env `NEXT_PUBLIC_` exige rebuild;
 - cache do navegador.
 
+## Baseline V2.2
+
+O baseline completo de um projeto Supabase novo está em u{0060}supabase/schema.sqlu{0060}. Em ambiente existente, não reaplicar migrations 002 nem as demais migrações históricas. O protocolo executivo exige diagnóstico e autorização para mudanças em banco.

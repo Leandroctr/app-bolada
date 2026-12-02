@@ -1355,3 +1355,7 @@ o warning preexistente de `formatDimension`), M-7 13/13, CETEC 8/8, auth/MFA
 16/16, upload 22/22, push 8/8 + 7/7, PWA 15/15, schema 8/8, CI policy 15/15 e
 git diff check. O npm audit encontrou zero vulnerabilidades, incluindo zero
 HIGH e zero CRITICAL.
+
+## Baseline V2.2
+
+O baseline completo de um projeto Supabase novo está em u{0060}supabase/schema.sqlu{0060}. Em ambiente existente, não reaplicar migrations 002 nem as demais migrações históricas. O protocolo executivo exige diagnóstico e autorização para mudanças em banco.

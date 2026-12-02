@@ -24,7 +24,8 @@ test("baseline is complete and tenant-neutral", () => {
   assert.match(schema, /PWA-WL application baseline/i);
   assert.match(schema, /Do not run this file on an existing environment/i);
   assert.doesNotMatch(schema, /insert into public\.app_settings/i);
-  assert.doesNotMatch(schema, /pwa\.app-(?:obapremios|bigpix|megabingo7|premiosaovivo|pixkeno|superkeno)\.com/i);
+  assert.doesNotMatch(schema, /https?:\/\//i);
+  assert.doesNotMatch(schema, /\bpwa\.[a-z0-9.-]+\.[a-z]{2,}\b/i);
   assert.doesNotMatch(schema, /create schema if not exists cetec_audit/i);
 });
 
