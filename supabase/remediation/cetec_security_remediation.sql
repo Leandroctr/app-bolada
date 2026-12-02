@@ -1,6 +1,6 @@
 -- CETEC - remediacao C-1, C-3 e M-9
 -- Data de preparacao: 2026-08-31
--- STATUS: EXECUTADO em 2026-08-31 no projeto Supabase PWA-WL.
+-- STATUS: EXECUTADO em 2026-08-31 no projeto Supabase projeto compartilhado.
 -- O batch cetec-security-2026-08-31 impede reexecucao acidental.
 --
 -- PRE-REQUISITOS OBRIGATORIOS:

@@ -1,0 +1,198 @@
+.splash {
+  --splash-frame: 100vh;
+  --splash-mark-scale: .54;
+  --splash-accent: #D5AD36;
+  --splash-text: #eff6ff;
+  --splash-ink: #145532;
+  --splash-mid: #243b55;
+  --splash-wash: color-mix(in srgb, var(--splash-mid) 82%, var(--splash-background));
+  --splash-light: color-mix(in srgb, var(--splash-wash) 91%, var(--splash-theme));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-block-size: var(--splash-frame);
+  overflow: clip;
+  padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  color: var(--splash-text);
+  text-align: center;
+  background: var(--splash-ink);
+  background:
+    radial-gradient(ellipse at 50% 39%, var(--splash-light), transparent 68%),
+    linear-gradient(160deg, #1d304b, var(--splash-ink) 78%);
+}
+
+@supports (height: 100svh) {
+  .splash { --splash-frame: 100svh; }
+}
+
+/* Match the browser canvas to the Splash when the standalone viewport grows. */
+:global(html):has(> :global(body) > .splash:not(.preview)),
+:global(body):has(> .splash:not(.preview)) {
+  background-color: #111827;
+}
+
+@supports (height: 100dvh) {
+  .splash:not(.preview) { min-block-size: 100dvh; }
+}
+
+.preview {
+  --splash-frame: 22rem;
+  border-radius: .75rem;
+}
+
+.atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.artwork {
+  object-fit: cover;
+  opacity: .035;
+}
+
+/* The historical artwork repeats the lettering already shown in the foreground. */
+.artwork[src*="-white-label-icon-512.png"] {
+  opacity: 0;
+}
+
+.content {
+  display: grid;
+  width: min(100%, 30rem);
+  justify-items: center;
+  gap: clamp(.5rem, calc(var(--splash-frame) * .025), 1.25rem);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.mark {
+  width: min(77%, 24rem, calc(var(--splash-frame) * var(--splash-mark-scale)));
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  animation: reveal 520ms cubic-bezier(.2, .7, .25, 1) both;
+}
+
+.logo {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.loader {
+  display: grid;
+  width: 3rem;
+  padding: 0 .0625rem;
+  height: .125rem;
+  margin-block-start: -1rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--splash-accent) 25%, transparent);
+}
+
+.loader span {
+  inline-size: 44%;
+  justify-self: center;
+  border-radius: inherit;
+  background: var(--splash-accent);
+  animation: loading 1450ms ease-in-out infinite;
+}
+
+.notice,
+.vip p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+
+.notice {
+  margin-block-start: -.25rem;
+}
+
+.vip {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 24rem);
+  gap: .5rem;
+  padding-block-start: .875rem;
+  border-block-start: 1px solid color-mix(in srgb, var(--splash-accent) 33%, transparent);
+}
+
+.vip h2 {
+  margin: 0;
+  color: var(--splash-accent);
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.vipActions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block-start: .25rem;
+}
+
+.primary,
+.secondary {
+  border-radius: 999px;
+  padding: .55em .9em;
+  min-height: 2.75rem;
+  max-inline-size: 100%;
+  font-size: .875rem;
+  line-height: 1.35;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.primary {
+  border: 1px solid var(--splash-accent);
+  color: var(--splash-ink);
+  background: var(--splash-accent);
+}
+
+.secondary {
+  border: 1px solid color-mix(in srgb, var(--splash-accent) 47%, transparent);
+  color: var(--splash-text);
+  background: transparent;
+}
+
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes reveal {
+  from { opacity: .66; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes loading {
+  0%, 100% { opacity: .42; transform: translateX(-32%) scaleX(.7); }
+  50% { opacity: 1; transform: translateX(32%) scaleX(1.18); }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .splash:not(.preview) { --splash-mark-scale: .4; }
+  .splash:not(.preview) .content { gap: .625rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark,
+  .loader span { animation: none; }
+}

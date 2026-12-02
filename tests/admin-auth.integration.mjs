@@ -254,7 +254,7 @@ if (!runRealTests) {
   before(async () => {
     await createAdminIdentity("super", "super_admin", null);
     await createAdminIdentity("allowed", "admin", tenantDomain);
-    await createAdminIdentity("denied", "admin", "pwa.app-bigpix.com");
+    await createAdminIdentity("denied", "admin", "tenant-b.example.invalid");
     await createAdminIdentity("disabled", "admin", tenantDomain);
     await createAuthIdentity("nonadmin");
 

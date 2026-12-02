@@ -19,7 +19,7 @@
 --   Cada linha é identificada pelo hostname extraído de public_url.
 --
 -- Dados esperados antes de executar:
---   id 34d1e99f... / Big Pix     / public_url https://pwa.app-bigpix.com
+--   id 00000000... / Tenant de exemplo     / public_url https://pwa-example.test
 --   id 4d72e1d0... / MegaBingo7  / public_url https://pwa.app-megabingo7.com
 --
 -- Ordem de execução dos passos:
@@ -145,7 +145,7 @@ commit;
 --      FROM public.app_settings;
 --
 --    Resultado esperado:
---      34d1e99f... | pwa.app-bigpix.com     | Big Pix    | https://pwa.app-bigpix.com
+--      00000000... | pwa-example.test     | Tenant de exemplo    | https://pwa-example.test
 --      4d72e1d0... | pwa.app-megabingo7.com | MegaBingo7 | https://pwa.app-megabingo7.com
 --
 -- 2. Confirmar índice criado:
@@ -156,7 +156,7 @@ commit;
 --
 -- 3. Confirmar que o onConflict funciona (substituir pelo domínio real):
 --      INSERT INTO public.app_settings (tenant_domain, app_name)
---      VALUES ('pwa.app-bigpix.com', 'Teste Conflict')
+--      VALUES ('pwa-example.test', 'Teste Conflict')
 --      ON CONFLICT (tenant_domain)
 --      DO UPDATE SET app_name = EXCLUDED.app_name
 --      RETURNING id, tenant_domain, app_name;

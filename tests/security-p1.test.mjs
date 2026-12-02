@@ -20,28 +20,28 @@ test("M-1 ignores tenantDomain supplied by the client", () => {
   const normalized = normalizeSettingsPayload({
     id: "row-id",
     tenantDomain: "attacker.example",
-    appName: " OBA ",
+    appName: " Tenant A ",
   });
 
   assert.equal("tenantDomain" in normalized, false);
-  assert.equal(normalized.appName, "OBA");
+  assert.equal(normalized.appName, "Tenant A");
   assert.equal(normalized.id, "row-id");
 });
 
 test("M-1 missing tenantDomain cannot become an empty persisted tenant", () => {
-  const serverTenant = "pwa.app-obapremios.com";
-  const settings = resolveTenantSettings({ appName: "OBA" }, serverTenant);
+  const serverTenant = "tenant-a.example.invalid";
+  const settings = resolveTenantSettings({ appName: "Tenant A" }, serverTenant);
 
   assert.equal(settings.tenantDomain, serverTenant);
 });
 
 test("M-1 server tenant overrides an attacker tenant on the persisted object", () => {
   const settings = resolveTenantSettings(
-    { appName: "OBA", tenantDomain: "pwa.attacker.example" },
-    "pwa.app-obapremios.com",
+    { appName: "Tenant A", tenantDomain: "attacker.example.invalid" },
+    "tenant-a.example.invalid",
   );
 
-  assert.equal(settings.tenantDomain, "pwa.app-obapremios.com");
+  assert.equal(settings.tenantDomain, "tenant-a.example.invalid");
 });
 
 test("request IP uses Vercel's canonical forwarded header and validates IPs", () => {

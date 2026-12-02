@@ -116,7 +116,7 @@ create index if not exists admin_tenant_access_admin_user_idx
   on public.admin_tenant_access (admin_user_id);
 
 -- Shared, append-only administrative mutation audit trail. The canonical
--- migration lives only in app-big and must be applied once to PWA-WL.
+-- migration lives only in app-big and must be applied once to projeto compartilhado.
 create table if not exists public.admin_audit_logs (
   id bigint generated always as identity primary key,
   correlation_id uuid not null,

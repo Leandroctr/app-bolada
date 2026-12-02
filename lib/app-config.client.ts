@@ -1,8 +1,8 @@
 "use client";
 
 export const appConfigClient = {
-  appName: process.env.NEXT_PUBLIC_APP_NAME || "App Big",
-  appShortName: process.env.NEXT_PUBLIC_APP_SHORT_NAME || "App Big",
+  appName: process.env.NEXT_PUBLIC_APP_NAME || "Aplicativo",
+  appShortName: process.env.NEXT_PUBLIC_APP_SHORT_NAME || "Aplicativo",
   appDescription:
     process.env.NEXT_PUBLIC_APP_DESCRIPTION ||
     "PWA mobile-first para acesso rapido a plataforma.",

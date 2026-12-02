@@ -244,3 +244,7 @@ final apenas para um projeto Supabase novo e vazio. Ele nao autoriza executar o
 baseline no PWA-WL existente. Mudancas desta branch limitam-se ao codigo
 server-side, testes e documentacao; push, deploy e qualquer escrita real
 continuam sujeitos a aprovacao separada.
+
+## Baseline V2.2
+
+O baseline completo de um projeto Supabase novo está em u{0060}supabase/schema.sqlu{0060}. Em ambiente existente, não reaplicar migrations 002 nem as demais migrações históricas. O protocolo executivo exige diagnóstico e autorização para mudanças em banco.

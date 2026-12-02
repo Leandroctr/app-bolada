@@ -34,12 +34,9 @@ de 2026-08-31 e não foram alterados.
   `source: "database"`.
 - Bucket após a mudança: `public = true`, `file_size_limit = null` e
   `allowed_mime_types = null`, idêntico ao inventário.
-- Apache: backup e manifest de 3 linhas; zero referências após a remoção.
-- Rollbacks C-1/C-3/M-9 e Apache: aprovados em transações de teste descartadas,
-  sem mudança persistente do estado remediado.
-- Invariância: nenhuma diferença nas contagens dos seis tenants oficiais; a
-  linha de `pwa.bingonacional.com` encontrada no inventário também permaneceu
-  intacta.
+- Rollbacks C-1/C-3/M-9: aprovados em transações de teste descartadas, sem
+  mudança persistente do estado remediado.
+- Invariância: nenhuma diferença nas contagens tenant-scoped do inventário.
 - Artefatos de teste: zero linhas de push e zero objetos de Storage restantes.
 - C-2: TypeScript e build aprovados; lint sem erros e com 1 warning
   preexistente. Teste visual não executado por indisponibilidade de navegador.
@@ -49,15 +46,13 @@ de 2026-08-31 e não foram alterados.
 ## Ordem operacional
 
 1. Executar `cetec_inventory.sql` e exportar todos os result sets.
-2. Confirmar manualmente os seis tenants oficiais e o tenant Apache.
+2. Confirmar manualmente as contagens tenant-scoped esperadas.
 3. Revisar todas as policies de `storage.objects`, inclusive as marcadas `REVIEW`.
 4. Fazer backup lógico externo do banco.
 5. Executar `cetec_security_remediation.sql` em staging/restauração de backup.
 6. Executar os testes C-1, C-3 e M-9 abaixo.
-7. Executar `cetec_remove_apache_tenant.sql` inicialmente com `v_execute = false`.
-8. Exportar o preview Apache; somente depois mudar a trava para `true`.
-9. Reexecutar o inventário e comparar contagens antes/depois.
-10. Somente após aprovação repetir a janela no banco compartilhado.
+7. Reexecutar o inventário e comparar contagens antes/depois.
+8. Somente após aprovação repetir a janela no banco compartilhado.
 
 ## 1. C-1 — push_subscriptions
 
@@ -176,66 +171,25 @@ Depois:
 3. Homepage, metadata e manifest devem usar o tenant correto.
 4. Não alterar settings durante este teste.
 
-## 4. Remoção Apache
-
-Antes de ativar `v_execute`, guardar:
-
-- XML completo das linhas Apache;
-- contagem de todos os tenants em todas as tenant tables;
-- FKs retornadas pelo inventário;
-- linha de `app_settings` e URLs de assets;
-- backup lógico externo.
-
-Após a remoção:
-
-```sql
--- Deve retornar zero linhas.
-select * from public.app_settings
-where tenant_domain = 'pwa.app.apachejb.app';
-
-select * from public.push_subscriptions
-where tenant_domain = 'pwa.app.apachejb.app';
-
-select * from public.push_campaigns
-where tenant_domain = 'pwa.app.apachejb.app';
-
--- Manifest/backup devem existir e concordar.
-select *
-from cetec_audit.apache_deletion_manifest
-where batch_id = 'cetec-apache-removal-2026-08-31'
-order by deletion_order;
-
-select schema_name, table_name, count(*) as backup_rows
-from cetec_audit.apache_row_backup
-where batch_id = 'cetec-apache-removal-2026-08-31'
-group by schema_name, table_name
-order by schema_name, table_name;
-```
-
-Reexecutar `cetec_inventory.sql`: nenhuma tabela com `tenant_domain` pode
-conter Apache.
-
-## 5. Garantia de que outros tenants não mudaram
+## 4. Garantia de que outros tenants não mudaram
 
 Comparar o result set “contagem por tenant_domain” do inventário anterior e
 posterior. As contagens destes tenants devem ser idênticas:
 
-- `pwa.app-bigpix.com`
-- `pwa.app-megabingo7.com`
-- `pwa.app-obapremios.com`
-- `pwa.app-premiosaovivo.com`
-- `pwa.app-pixkeno.com`
-- `pwa.app-superkeno.com`
+- `tenant-a.example.invalid`
+- `tenant-b.example.invalid`
+- `tenant-c.example.invalid`
+- `tenant-d.example.invalid`
+- `tenant-e.example.invalid`
+- `tenant-f.example.invalid`
 
 Qualquer divergência bloqueia a conclusão e exige rollback antes de nova
 investigação.
 
-## 6. Rollback
+## 5. Rollback
 
 - C-1/C-3/M-9: executar `cetec_rollback.sql`; ele usa as definições reais do
   snapshot e preserva o snapshot como evidência.
-- Apache: executar `cetec_remove_apache_tenant.rollback.sql` depois de mudar
-  sua trava explícita para `v_execute = true`.
 - Depois de qualquer rollback, reexecutar integralmente o inventário e todos
   os testes de aplicação afetados.
 
