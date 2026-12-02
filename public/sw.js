@@ -49,8 +49,7 @@ function isNavigationRequest(request) {
 }
 
 function isStaticAssetRequest(url) {
-  return url.pathname === MANIFEST_URL ||
-    url.pathname === SPLASH_ICON_URL ||
+  return url.pathname === SPLASH_ICON_URL ||
     url.pathname === SPLASH_LOGO_URL ||
     url.pathname.startsWith("/_next/static/");
 }
@@ -210,6 +209,21 @@ function networkFirstNavigation(event, url) {
   }
 }
 
+async function refreshManifest(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request, { cache: "no-cache", credentials: "omit" });
+    if (isPublicResource(response, MANIFEST_URL, "application/manifest+json")) {
+      await cache.put(MANIFEST_URL, response.clone());
+    }
+    return response;
+  } catch (error) {
+    const cached = await cache.match(MANIFEST_URL);
+    if (cached) return cached;
+    throw error;
+  }
+}
+
 async function cacheFirstStaticAsset(request) {
   const cache = await caches.open(CACHE_NAME);
   const cachedResponse = await cache.match(request);
@@ -258,6 +272,11 @@ self.addEventListener("fetch", (event) => {
 
   if (isNavigationRequest(request)) {
     networkFirstNavigation(event, url);
+    return;
+  }
+
+  if (url.pathname === MANIFEST_URL) {
+    event.respondWith(refreshManifest(request));
     return;
   }
 

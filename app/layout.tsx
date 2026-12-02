@@ -3,7 +3,7 @@ import "./globals.css";
 import { OneSignalInitializer } from "@/components/onesignal-initializer";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { getAppSettings } from "@/lib/app-settings.server";
-import { fallbackIcons } from "@/lib/pwa-icon-assets";
+import { getPublishedIcon } from "@/lib/pwa-icon-assets";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getAppSettings();
@@ -15,9 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: "/manifest.webmanifest",
     metadataBase: settings.publicUrl ? new URL(settings.publicUrl) : undefined,
     icons: {
-      icon: settings.faviconUrl || fallbackIcons.favicon,
+      icon: getPublishedIcon("favicon", settings.faviconUrl),
       apple: {
-        url: settings.icon192Url || fallbackIcons.icon192,
+        url: getPublishedIcon("icon192", settings.icon192Url),
         sizes: "192x192",
       },
     },
@@ -53,7 +53,7 @@ export default async function RootLayout({
         <link
           rel="apple-touch-icon"
           sizes="192x192"
-          href={settings.icon192Url || fallbackIcons.icon192}
+          href={getPublishedIcon("icon192", settings.icon192Url)}
         />
       </head>
       <body>

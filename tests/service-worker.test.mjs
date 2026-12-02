@@ -456,3 +456,18 @@ for (const [name, rejected, rejectedPath = FALLBACK_CSS] of [
     assert.equal(await (await existing.cacheStorage.match(FALLBACK, { cacheName: CACHE })).text(), "previous");
   });
 }
+
+test("an installed worker refreshes a previously cached manifest and retains it offline", async () => {
+  let online = true;
+  const worker = loadServiceWorker(async (_request, options) => {
+    assert.equal(options.cache, "no-cache");
+    assert.equal(options.credentials, "omit");
+    if (!online) throw new TypeError("offline");
+    return responseFor(MANIFEST, "updated icon metadata");
+  });
+  await seed(worker, CACHE, MANIFEST, responseFor(MANIFEST, "old icon metadata"));
+  const request = requestFor(MANIFEST);
+  assert.equal(await (await worker.dispatchFetch(request).response).text(), "updated icon metadata");
+  online = false;
+  assert.equal(await (await worker.dispatchFetch(request).response).text(), "updated icon metadata");
+});
