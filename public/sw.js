@@ -1,10 +1,12 @@
-// The older worker prunes app-big-* during activation, including after rollback.
-const CACHE_NAME = "bolada-offline-v4";
+const CACHE_NAME = "bolada-offline-v5";
+const V4_CACHE_NAME = "bolada-offline-v4";
 const PREVIOUS_CACHE_NAME = "bolada-reserved-v3";
 const LEGACY_CACHE_NAME = "app-big-v2";
-const OFFLINE_FALLBACK_URL = "/pwa-offline";
+const OFFLINE_FALLBACK_URL = "/pwa-offline-v5";
+const PREVIOUS_FALLBACK_URL = "/pwa-offline";
 const MANIFEST_URL = "/manifest.webmanifest";
-const SPLASH_ICON_URL = "/icons/white-label-icon-512.png";
+const MANIFEST_TYPE = "application/manifest+json";
+const SPLASH_ICON_URL = "/icons/bolada-verde-512.png";
 const SPLASH_LOGO_URL = "/pwa/white-label-logo.png";
 // The fallback can be served on any public navigation. Keep this equal to the CETEC baseline.
 const OFFLINE_CSP = [
@@ -91,6 +93,11 @@ async function getOfflineFallback() {
   const current = await caches.match(OFFLINE_FALLBACK_URL, { cacheName: CACHE_NAME });
   if (isPublicResource(current, OFFLINE_FALLBACK_URL, "text/html")) {
     return current;
+  }
+
+  for (const cacheName of [V4_CACHE_NAME, PREVIOUS_CACHE_NAME]) {
+    const previous = await caches.match(PREVIOUS_FALLBACK_URL, { cacheName });
+    if (isPublicResource(previous, PREVIOUS_FALLBACK_URL, "text/html")) return previous;
   }
 
   const legacy = await caches.match("/", { cacheName: LEGACY_CACHE_NAME });
@@ -180,13 +187,34 @@ function refreshOfflineFallback() {
 async function installOfflineCache() {
   const [updated] = await Promise.all([
     refreshOfflineFallback(),
-    precachePublicResource(MANIFEST_URL, "application/manifest+json").catch(() => false),
+    precachePublicResource(MANIFEST_URL, MANIFEST_TYPE).catch(() => false),
   ]);
   // Keep the active worker and its snapshot if replacement preparation fails.
   if (!updated && (self.registration.active || !(await getOfflineFallback()))) {
     throw new Error("No valid public offline document");
   }
   await self.skipWaiting();
+}
+
+async function networkFirstManifest(request) {
+  try {
+    const response = await fetch(request, { credentials: "omit", cache: "no-store", redirect: "error" });
+    if (isPublicResource(response, MANIFEST_URL, MANIFEST_TYPE)) {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(MANIFEST_URL, response.clone());
+      } catch {
+        // A cache failure must not prevent installation while online.
+      }
+    }
+    return response;
+  } catch (error) {
+    for (const cacheName of [CACHE_NAME, V4_CACHE_NAME]) {
+      const cached = await caches.match(MANIFEST_URL, { cacheName });
+      if (isPublicResource(cached, MANIFEST_URL, MANIFEST_TYPE)) return cached;
+    }
+    throw error;
+  }
 }
 
 function networkFirstNavigation(event, url) {
@@ -209,21 +237,6 @@ function networkFirstNavigation(event, url) {
   }
 }
 
-async function refreshManifest(request) {
-  const cache = await caches.open(CACHE_NAME);
-  try {
-    const response = await fetch(request, { cache: "no-cache", credentials: "omit" });
-    if (isPublicResource(response, MANIFEST_URL, "application/manifest+json")) {
-      await cache.put(MANIFEST_URL, response.clone());
-    }
-    return response;
-  } catch (error) {
-    const cached = await cache.match(MANIFEST_URL);
-    if (cached) return cached;
-    throw error;
-  }
-}
-
 async function cacheFirstStaticAsset(request) {
   const cache = await caches.open(CACHE_NAME);
   const cachedResponse = await cache.match(request);
@@ -232,7 +245,7 @@ async function cacheFirstStaticAsset(request) {
   }
 
   // Pages from earlier builds may still request their versioned chunks.
-  for (const cacheName of [PREVIOUS_CACHE_NAME, LEGACY_CACHE_NAME]) {
+  for (const cacheName of [V4_CACHE_NAME, PREVIOUS_CACHE_NAME, LEGACY_CACHE_NAME]) {
     const previous = await caches.match(request, { cacheName });
     if (previous && isSafeToCache(previous)) {
       return previous;
@@ -270,13 +283,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (isNavigationRequest(request)) {
-    networkFirstNavigation(event, url);
+  if (url.pathname === MANIFEST_URL && !url.search) {
+    event.respondWith(networkFirstManifest(request));
     return;
   }
 
-  if (url.pathname === MANIFEST_URL) {
-    event.respondWith(refreshManifest(request));
+  if (isNavigationRequest(request)) {
+    networkFirstNavigation(event, url);
     return;
   }
 

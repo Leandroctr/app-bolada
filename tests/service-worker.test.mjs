@@ -8,11 +8,13 @@ const ORIGIN = "https://pwa.test";
 const swSource = readFileSync("public/sw.js", "utf8");
 const workerConstant = (key) => swSource.match(new RegExp("^const " + key + ' = "([^"]+)";', "m"))[1];
 const CACHE = workerConstant("CACHE_NAME");
+const V4 = workerConstant("V4_CACHE_NAME");
 const PREVIOUS = workerConstant("PREVIOUS_CACHE_NAME");
 const LEGACY = workerConstant("LEGACY_CACHE_NAME");
-const FALLBACK = "/pwa-offline";
+const FALLBACK = "/pwa-offline-v5";
+const OLD_FALLBACK = "/pwa-offline";
 const MANIFEST = "/manifest.webmanifest";
-const SPLASH_ICON = "/icons/white-label-icon-512.png";
+const SPLASH_ICON = "/icons/bolada-verde-512.png";
 const SPLASH_LOGO = "/pwa/white-label-logo.png";
 const FALLBACK_CSS = "/_next/static/immutable/chunks/fallback.css";
 const FALLBACK_JS = "/_next/static/immutable/chunks/fallback.js?dpl=dpl_fixture";
@@ -41,6 +43,7 @@ function responseFor(path, body, { headers, status, redirected = false } = {}) {
   return Object.defineProperties(response, {
     url: { value: new URL(path, ORIGIN).href },
     redirected: { value: redirected },
+    clone: { value() { return cloneResponse(this); } },
   });
 }
 
@@ -70,9 +73,10 @@ function cacheKey(input) {
 }
 
 function cloneResponse(response) {
-  return Object.defineProperties(response.clone(), {
+  return Object.defineProperties(Response.prototype.clone.call(response), {
     url: { value: response.url },
     redirected: { value: response.redirected },
+    clone: { value() { return cloneResponse(this); } },
   });
 }
 
@@ -213,11 +217,11 @@ for (const path of ["/", "/instalar", "/other-public-page"]) {
   });
 }
 
-test("migration preserves the v2 fallback and its versioned assets until a v4 document is ready", async () => {
+test("migration preserves the v2 fallback and its versioned assets until a v5 document is ready", async () => {
   let offline = true;
   const worker = loadServiceWorker(async (request) => {
     if (offline) throw new TypeError("offline");
-    return typeof request === "string" ? publicResource(request, "v4") : responseFor("/", "online");
+    return typeof request === "string" ? publicResource(request, "v5") : responseFor("/", "online");
   });
   const chunk = "/_next/static/chunks/app.js";
   await seed(worker, LEGACY, "/", responseFor("/", "v2"));
@@ -242,36 +246,59 @@ test("migration preserves the v2 fallback and its versioned assets until a v4 do
   await recovery.pending;
   offline = true;
   const updated = worker.dispatchFetch(requestFor("/", { mode: "navigate" }));
-  assert.equal(await (await updated.response).text(), fallbackDocument("v4"));
+  assert.equal(await (await updated.response).text(), fallbackDocument("v5"));
   assert.ok(await worker.cacheStorage.match("/", { cacheName: LEGACY }));
 });
 
-test("a v4 install retains the active v3 snapshot if any new dependency fails", async () => {
+test("a v5 install retains the active v4 snapshot if any new dependency fails", async () => {
   const worker = loadServiceWorker(async (request) => {
     if (request === ORIGIN + SPLASH_LOGO) throw new TypeError("offline");
-    return publicResource(request, "v4");
+    return publicResource(request, "v5");
   }, { active: {} });
-  await seed(worker, PREVIOUS, FALLBACK, responseFor(FALLBACK, "active v3 document"));
+  await seed(worker, V4, OLD_FALLBACK, responseFor(OLD_FALLBACK, "active v4 document"));
   await seed(worker, LEGACY, "/", responseFor("/", "v2"));
 
   await assert.rejects(worker.dispatchLifecycle("install"), /No valid public offline document/);
   assert.equal(worker.calls.skipWaiting, 0);
   assert.equal(await worker.cacheStorage.match(FALLBACK, { cacheName: CACHE }), undefined);
-  assert.equal(await (await worker.cacheStorage.match(FALLBACK, { cacheName: PREVIOUS })).text(), "active v3 document");
+  assert.equal(await (await worker.cacheStorage.match(OLD_FALLBACK, { cacheName: V4 })).text(), "active v4 document");
 });
 
-test("v4 prepares its own snapshot and preserves cached chunks for earlier open pages", async () => {
-  const worker = loadServiceWorker(async (request) => publicResource(request, "v4"), { active: {} });
+test("v5 prepares its own snapshot and preserves v4/v3 caches for existing tabs and rollback", async () => {
+  const worker = loadServiceWorker(async (request) => publicResource(request, "v5"), { active: {} });
   const oldChunk = "/_next/static/chunks/previous-build.js";
-  await seed(worker, PREVIOUS, FALLBACK, responseFor(FALLBACK, "v3 document"));
+  await seed(worker, V4, OLD_FALLBACK, responseFor(OLD_FALLBACK, "v4 document"));
+  await seed(worker, PREVIOUS, OLD_FALLBACK, responseFor(OLD_FALLBACK, "v3 document"));
   await seed(worker, PREVIOUS, oldChunk, responseFor(oldChunk, "previous chunk"));
 
   await worker.dispatchLifecycle("install");
   await worker.dispatchLifecycle("activate");
-  assert.equal(await (await worker.cacheStorage.match(FALLBACK, { cacheName: CACHE })).text(), fallbackDocument("v4"));
-  assert.equal(await (await worker.cacheStorage.match(FALLBACK, { cacheName: PREVIOUS })).text(), "v3 document");
+  assert.equal(await (await worker.cacheStorage.match(FALLBACK, { cacheName: CACHE })).text(), fallbackDocument("v5"));
+  assert.equal(await (await worker.cacheStorage.match(OLD_FALLBACK, { cacheName: V4 })).text(), "v4 document");
+  assert.equal(await (await worker.cacheStorage.match(OLD_FALLBACK, { cacheName: PREVIOUS })).text(), "v3 document");
   const { response } = worker.dispatchFetch(requestFor(oldChunk, { destination: "script" }));
   assert.equal(await (await response).text(), "previous chunk");
+});
+
+test("manifest refresh prefers the network and preserves only the last validated public manifest for offline use", async () => {
+  let mode = "online";
+  const worker = loadServiceWorker(async (_request, options) => {
+    assert.equal(options.credentials, "omit");
+    assert.equal(options.cache, "no-store");
+    if (mode === "offline") throw new TypeError("offline");
+    if (mode === "private") return responseFor(MANIFEST, "private", { headers: { "Cache-Control": "private" } });
+    return responseFor(MANIFEST, "fresh");
+  });
+  const read = async () => (await worker.dispatchFetch(requestFor(MANIFEST)).response).text();
+  await seed(worker, V4, MANIFEST, responseFor(MANIFEST, "v4 cached"));
+  mode = "offline";
+  assert.equal(await read(), "v4 cached");
+  mode = "online";
+  assert.equal(await read(), "fresh");
+  mode = "private";
+  assert.equal(await read(), "private");
+  mode = "offline";
+  assert.equal(await read(), "fresh");
 });
 
 test("versioned static assets preserve cache-first behavior", async () => {
@@ -456,18 +483,3 @@ for (const [name, rejected, rejectedPath = FALLBACK_CSS] of [
     assert.equal(await (await existing.cacheStorage.match(FALLBACK, { cacheName: CACHE })).text(), "previous");
   });
 }
-
-test("an installed worker refreshes a previously cached manifest and retains it offline", async () => {
-  let online = true;
-  const worker = loadServiceWorker(async (_request, options) => {
-    assert.equal(options.cache, "no-cache");
-    assert.equal(options.credentials, "omit");
-    if (!online) throw new TypeError("offline");
-    return responseFor(MANIFEST, "updated icon metadata");
-  });
-  await seed(worker, CACHE, MANIFEST, responseFor(MANIFEST, "old icon metadata"));
-  const request = requestFor(MANIFEST);
-  assert.equal(await (await worker.dispatchFetch(request).response).text(), "updated icon metadata");
-  online = false;
-  assert.equal(await (await worker.dispatchFetch(request).response).text(), "updated icon metadata");
-});

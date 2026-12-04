@@ -228,3 +228,6 @@ Registrar futuramente:
 9. Ativar para um cliente teste.
 10. Só depois ativar em produção.
 
+## White Label V2.3
+
+A candidata usa a arquitetura integrada da base df31c62b0351015f5f4855b4ef921475df908a81. A identidade visual é separada dos settings que habilitam a navegação comercial. O Splash usa contingência local e o manifest preserva a identidade de instalação. O worker v5 usa bolada-offline-v5 e preserva o namespace de rollback bolada-offline-v4. Os escopos de OneSignal seguem o deployment atual. A homologação neste Preview contempla apenas a sua própria origem.
