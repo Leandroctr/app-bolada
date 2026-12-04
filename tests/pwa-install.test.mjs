@@ -14,7 +14,8 @@ import {
 
 const installPageSource = readFileSync("app/instalar/page.tsx", "utf8");
 const installComponentSource = readFileSync("components/pwa-install-page.tsx", "utf8");
-const homeSource = readFileSync("app/page.tsx", "utf8");
+const rootSource = readFileSync("app/page.tsx", "utf8");
+const homeSource = readFileSync("components/pwa-launcher.tsx", "utf8");
 const layoutSource = readFileSync("app/layout.tsx", "utf8");
 const adminFormSource = readFileSync("components/admin-settings-form.tsx", "utf8");
 const splashSource = readFileSync("components/native-splash.tsx", "utf8");
@@ -158,7 +159,7 @@ test("the offline launcher revalidates the destination after reconnection", () =
   assert.match(homeSource, /window\.addEventListener\("online", update\)/);
   assert.match(homeSource, /window\.addEventListener\("offline", update\)/);
   assert.match(homeSource, /loaded\?\.key === requestKey/);
-  assert.match(homeSource, /if \(!online \|\| !navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch\) return;[\s\S]*fetch\("\/api\/settings"[\s\S]*\}, \[epoch, online, requestKey\]\)/);
+  assert.match(homeSource, /if \(!online \|\| !navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch\) return;[\s\S]*fetch\("\/api\/settings"[\s\S]*\}, \[epoch, online, requestKey, tenantDomain\]\)/);
   assert.match(homeSource, /!navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch \|\| hasRedirected\.current/);
 });
 
@@ -171,13 +172,13 @@ test("the splash uses the original transparent logo and its exact offline cache 
   const { min, max } = (await sharp(file).stats()).channels.at(-1);
   assert.equal(min, 0);
   assert.ok(max > 0);
-  assert.match(splashSource, /if \(offline \|\| !configured/);
+  assert.match(splashSource, /offline \? splashLogoUrl : resolvePwaIdentity\(identity\)\.logoUrl/);
   assert.match(splashSource, /overrideSrc=\{source === splashLogoUrl \|\| isContingency \|\| isBundledMark \? source : undefined\}/);
   assert.match(serviceWorkerSource, /const SPLASH_LOGO_URL = "\/pwa\/white-label-logo\.png"/);
 });
 
 test("a failed premium logo falls back to the exact icon URL and the bundled mark", () => {
-  assert.equal(fallbackIcons.icon512, "/icons/white-label-icon-512.png");
+  assert.equal(fallbackIcons.icon512, "/icons/bolada-verde-512.png");
   assert.match(splashSource, /const isContingency = source === fallbackIcons\.icon512/);
   assert.match(splashSource, /const nextSource = isContingency \? bundledSplashMark :\s+source === splashLogoUrl \? fallbackIcons\.icon512 : splashLogoUrl/);
   assert.match(splashSource, /onError=\{isBundledMark \? undefined/);
@@ -252,6 +253,8 @@ test("the dedicated install route is isolated from the public launcher redirect"
 });
 
 test("the launcher renders native splash and leaves historical HTML inert", () => {
+  assert.match(rootSource, /<PwaLauncher firstFrame=\{resolvePwaIdentity\(settings\)\}/);
+  assert.doesNotMatch(rootSource + layoutSource, /app-settings\.server|await\s+getAppSettings/);
   assert.match(homeSource, /<NativeSplash\b/);
   assert.doesNotMatch(homeSource + splashSource, /splashHtmlUrl|<iframe|srcDoc|dangerouslySetInnerHTML|\bBlob\b/);
   assert.doesNotMatch(adminFormSource, /href=\{settings\.splashHtmlUrl\}|continua ativa|Splash HTML ativa/);
@@ -269,7 +272,7 @@ test("the VIP offer follows actual visibility and is opened only by a voluntary 
 });
 
 test("the splash is a visual transition with accessible messaging and reduced motion", () => {
-  assert.match(splashSource, /imageSource\(identity\.splashImageUrl\)/);
+  assert.match(splashSource, /publicImageUrl\(identity\.splashImageUrl\)/);
   assert.match(splashSource, /<SplashMark[^>]+logo=\{logo\}/);
   assert.match(splashSource, /role=\{preview \? undefined : "status"\}/);
   assert.match(splashSource, /onOpen && <button[^>]+>Abrir agora</);
@@ -282,6 +285,7 @@ test("the splash is a visual transition with accessible messaging and reduced mo
 test("the administrative preview shares the presentation with the current form and no operational callbacks", () => {
   assert.match(adminFormSource, /<NativeSplash identity=\{settings\} preview \/>/);
   assert.doesNotMatch(splashSource, /activateVip|OneSignal|fetch\(|location\.assign|useEffect/);
+  assert.match(adminFormSource, /setSettings\(result\.settings\);\s+storeVisualSnapshot\(settings\.tenantDomain \?\? "", result\.settings\)/);
   assert.match(oneSignalInitializerSource, /pathname === "\/admin" \|\| pathname\?\.startsWith\("\/admin\/"\)/);
 });
 
@@ -302,15 +306,16 @@ test("standalone and no-prompt states have explicit safe fallbacks", () => {
   assert.match(installComponentSource, /Adicionar à Tela de Início/);
 });
 
-test("the installation center uses only the supplied brand's app icon", () => {
+test("the installation center uses the supplied signature and a separate square app icon", () => {
   assert.doesNotMatch(installComponentSource, /bigpix|apkbig|placeholder/i);
   assert.doesNotMatch(installPageSource, /megabingo7|bigpix|installBrandByDomain/i);
   assert.match(installPageSource, /name: settings[.]appShortName/);
-  assert.match(installPageSource, /themeColor: settings[.]themeColor/);
-  assert.match(installPageSource, /backgroundColor: settings[.]backgroundColor/);
+  assert.match(installPageSource, /themeColor: identity[.]themeColor/);
+  assert.match(installPageSource, /backgroundColor: identity[.]backgroundColor/);
   const images = installComponentSource.match(/<Image\b[^>]*>/g) ?? [];
-  assert.equal(images.length, 1);
-  assert.match(images[0], /src=\{brand\.iconUrl\}/);
+  assert.equal(images.length, 2);
+  assert.match(images[0], /src=\{brand\.logoUrl\}/);
+  assert.match(images[1], /height=\{48\} width=\{48\} src=\{brand\.iconUrl\}/);
 });
 
 test("manifest, service worker and OneSignal integration invariants remain intact", () => {
@@ -320,9 +325,10 @@ test("manifest, service worker and OneSignal integration invariants remain intac
   assert.match(manifestSource, /start_url: "\/"/);
   assert.match(manifestSource, /display: "standalone"/);
   assert.match(manifestSource, /src: icon512Src,\s*sizes: "512x512",\s*type: getMimeType\(icon512Src\),\s*purpose: "any"/);
-  assert.match(serviceWorkerSource, /const CACHE_NAME = "[a-z0-9-]+-offline-v4"/);
+  assert.match(serviceWorkerSource, /const CACHE_NAME = "[a-z0-9-]+-offline-v5"/);
+  assert.match(serviceWorkerSource, /const V4_CACHE_NAME = "[a-z0-9-]+-offline-v4"/);
   assert.match(serviceWorkerSource, /const PREVIOUS_CACHE_NAME = "[a-z0-9-]+"/);
   assert.match(serviceWorkerSource, /const LEGACY_CACHE_NAME = "[a-z0-9-]+"/);
-  assert.match(serviceWorkerSource, /const OFFLINE_FALLBACK_URL = "\/pwa-offline"/);
+  assert.match(serviceWorkerSource, /const OFFLINE_FALLBACK_URL = "\/pwa-offline-v5"/);
   assert.match(serviceWorkerSource, /const MANIFEST_URL = "\/manifest\.webmanifest"/);
 });
